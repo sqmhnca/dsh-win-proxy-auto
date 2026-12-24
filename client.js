@@ -18,9 +18,9 @@ window.__ModuleLoader__.load({
     const TARGET_IDS = ["system", "git", "npm", "pip"];
 
     const ZH = {
-      title: "代理开关",
+      title: "代理开关（自用）",
       description:
-        "一键开关 Windows 系统代理，并同步 git / npm / pip 的代理配置。也可以在对话里用 /proxy on | off | status。",
+        "自动管理 Windows 系统代理、git / npm / pip 和 DSH 自身请求的代理：联网工具执行前开启，结束后自动关闭。这里查看当前状态并配置代理地址与作用目标。",
       current: "当前代理",
       on: "已开启",
       off: "已关闭",
@@ -51,9 +51,9 @@ window.__ModuleLoader__.load({
     };
 
     const EN = {
-      title: "Proxy Switch",
+      title: "Proxy Switch (self-use)",
       description:
-        "Toggle the Windows system proxy and the git / npm / pip proxy settings together. Also available from chat with /proxy on | off | status.",
+        "Automatically manages the Windows system proxy, git / npm / pip settings and the DSH outbound HTTP proxy: on before network tools, off afterwards. View the current state and configure the address and targets here.",
       current: "Current proxy",
       on: "On",
       off: "Off",
@@ -216,21 +216,6 @@ window.__ModuleLoader__.load({
           (server.trim() !== String(configured.proxyServer || "") ||
             [...targets].sort().join(",") !== [...(configured.targets || [])].sort().join(","));
 
-        const toggle = async () => {
-          if (!snap || busy) return;
-          setBusy("switch");
-          setError("");
-          setNotice("");
-          try {
-            applySnapshot(await api("/switch", { method: "POST", body: JSON.stringify({ action: anyOn ? "off" : "on" }) }));
-          } catch (caught) {
-            setError(caught && caught.message ? caught.message : String(caught));
-            refresh();
-          } finally {
-            if (alive.current) setBusy("");
-          }
-        };
-
         const save = async () => {
           if (!snap || busy) return;
           setBusy("config");
@@ -287,20 +272,6 @@ window.__ModuleLoader__.load({
                   { className: "dshps-hero-state" },
                   !snap ? (loaded ? t("unavailable") : t("loading")) : anyOn ? t("on") : t("off"),
                 ),
-              ),
-              h(
-                "button",
-                {
-                  type: "button",
-                  className: "dshps-switch",
-                  role: "switch",
-                  "aria-checked": anyOn,
-                  "aria-label": t("toggle"),
-                  title: t("toggle"),
-                  disabled: !snap || busy !== "",
-                  onClick: toggle,
-                },
-                h("span", { className: "dshps-knob" }),
               ),
             ),
             h(

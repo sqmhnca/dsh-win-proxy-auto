@@ -1,6 +1,6 @@
 {
   "meta": {
-    "title": "Proxy Switch Auto",
+    "title": "Proxy Switch (self-use)",
     "description": "Automatically turns the Windows system proxy, git / npm / pip proxy settings and DSH's own outbound HTTP proxy on before network tools, starts FlClash when its port is down, and switches back off afterwards."
   }
 }

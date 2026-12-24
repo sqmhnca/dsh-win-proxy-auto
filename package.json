@@ -1,7 +1,7 @@
 {
   "name": "dsh-win-proxy-auto",
-  "version": "0.2.0",
-  "description": "Proxy Switch — toggle the Windows system proxy, git / npm / pip proxy settings and DSH's own outbound HTTP proxy from chat, the /proxy command, or a Settings page; auto mode switches it on before network tools and off afterwards",
+  "version": "0.3.0",
+  "description": "Personal-use fork of Proxy Switch: automatically opens the Windows system proxy, git / npm / pip proxy settings and DSH's own outbound HTTP proxy before network tools, starts FlClash when its port is down, and closes them afterwards",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -53,6 +53,7 @@
     "deepseek-harness",
     "dsh",
     "dsh-plugin",
+    "self-use",
     "proxy",
     "auto-proxy",
     "flclash",
