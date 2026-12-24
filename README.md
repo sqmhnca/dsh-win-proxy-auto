@@ -51,17 +51,15 @@
 ### 从 GitHub 安装
 
 ```sh
-dsh plugin --profile web add github:OWNER/dsh-win-proxy-auto
+dsh plugin --profile web add github:sqmhnca/dsh-win-proxy-auto
 ```
-
-> 把 `OWNER` 换成仓库所有者的 GitHub 用户名。
 
 ### 你的 profile 不叫 web
 
 把 `--profile web` 换成你自己的：
 
 ```sh
-dsh plugin --profile <profile> add github:OWNER/dsh-win-proxy-auto
+dsh plugin --profile <profile> add github:sqmhnca/dsh-win-proxy-auto
 ```
 
 ### 在桌面端安装
