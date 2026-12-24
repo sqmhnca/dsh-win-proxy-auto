@@ -1,99 +1,72 @@
-# 代理开关（自用）· Proxy Switch Auto
-
-**自用修改版**：基于 [Mowendao/dsh-win-proxy](https://github.com/Mowendao/dsh-win-proxy)（MIT），新增自动代理模式——在需要联网的时候自动开，用完自动关，不需要手动开/关代理。
+# 代理开关（自用）· Proxy Switch (self-use)
 
 [![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![platform: Windows](https://img.shields.io/badge/platform-Windows-blue.svg)](#支持的代理软件)
 ![self-use](https://img.shields.io/badge/自用-self--use-8a2be2)
 
-## 这个插件解决什么问题
+> 基于 [Mowendao/dsh-win-proxy](https://github.com/Mowendao/dsh-win-proxy)（MIT）改写的自用版本：代理改为全自动管理，不再提供手动开关；支持任意本机 HTTP 代理客户端。
 
-代理软件（比如 Clash）打开「系统代理」以后，浏览器能上网了。可你在 DSH 里让它帮你拉代码、装依赖，它还是连不上。
+## 用途
 
-原因有两个：
+DSH 的很多能力（网页抓取、文献检索、由模型调起的 git / npm / pip 等命令）默认直接连接，不会采用系统里那个代理开关。这个插件在联网工具执行前，把三处设置统一切到配置的本机 HTTP 代理，执行完再还原：
 
-- DSH 自己有另一套上网方式，不看你系统里那个代理开关
-- 它替你运行的 git、npm、pip，也各自记着自己的代理设置，同样不看系统代理
-
-于是就出现那种别扭的情况：**代理明明是开着的，DSH 里就是拉不动代码、装不上包。**
-
-这个插件把这几处设置放进同一个开关：**开，全开；关，全关。** DSH 里执行的命令马上就能用。
+1. Windows 系统代理（当前用户注册表 + WinINET 刷新）
+2. 当前用户的 npm、pip、git 代理配置
+3. DSH 进程内出站请求的代理（通过 DSH 自带的 `@deepseek-ai/dsh-http-proxy` 安装 undici dispatcher）
 
 ## 自动模式
 
-默认开启自动模式：**要用网络时才开，用完就关。**
+- **触发条件**：`web_search` / `web_fetch`、`auto_cite` / `sci_draw`、`search_*` / `get_semantic_*` / `get_pubmed_*` / `download_*` / `read_*_paper` 等联网工具；`pwsh` / `bash` / `powershell` / `cmd` 中包含 git、npm/pnpm/yarn/bun、pip/conda/uv、curl/wget/Invoke-WebRequest、ssh/scp/rsync、docker、winget、gh 等联网命令时
+- **端口未就绪**：按配置启动代理软件，或在开始菜单中识别常见代理客户端快捷方式，轮询直到端口可连（默认 45 秒）。仍不可用则跳过这次开启并在日志中警告，工具照常执行
+- **并发**：同时有多个联网工具在跑时，等全部结束再关闭
+- **关闭条件**：只有代理原本是关闭状态、由插件本次打开时才会自动关闭；如果用户自己已开着代理，插件不会擅自关掉
+- **关闭动作**：系统代理只关 `ProxyEnable`，保留地址和绕过列表；删除 npm/pip/git 中的代理键；恢复 DSH 原来的 dispatcher 与进程环境变量
+- **不结束进程**：代理软件本身不会被插件关闭
 
-- 在执行联网工具之前（`web_search` / `web_fetch`、`search_*` / `get_*` / `download_*` 等学术工具、以及 `pwsh` / `bash` 里的 `git`、`npm`、`pip`、`curl`、`wget` 等命令），插件自动把代理打开
-- 代理端口没在监听时，自动启动代理客户端并等端口就绪（默认只认 FlClash；其他客户端要配 `proxyAppPath` / `appImage`）
-- 这些联网调用全部结束后，自动把代理关回原状（只有插件自己打开的情况才会关）
-- 打开期间，DSH 自己的 `web_search` / `web_fetch` / MCP 请求也走这份代理；关闭后恢复直连
+## 支持的代理软件
 
-自动模式可以关掉：在 profile 的 `cordis.patch.yml` 里给 `dsh-win-proxy-auto` 行加
-`autoEnable: false`（或 `autoOff: false` 保留开启状态、`autoStart: false` 禁止自动启动 FlClash）。
+任何在本机提供 **HTTP(S) 代理端口**的代理软件都可以，把 `proxyServer` 指向那个端口（默认 `127.0.0.1:7890`）：
 
-## 能做什么
+- Clash 系客户端（Clash、Clash Verge、FlClash 等）的 HTTP 或混合端口
+- v2rayN 的 HTTP / 混合端口
+- sing-box 的 HTTP inbound
+- Shadowsocks 等客户端自带的本地 HTTP 端口
+- 其他标准 HTTP 代理端点
 
-- **自动开关**：联网工具执行前自动开、结束后自动关，不用手动操作
-- **自动拉起代理软件**：端口没监听时启动 FlClash 并等端口就绪
-- **马上生效**：浏览器这类程序不用重启
-- **设置页只读状态 + 配置地址**：不再有手动开关
-- **只改自己那几项**：git、npm、pip 的设置文件里，其它内容原样保留
-- **不用管理员权限**
-- **不联网**：只读写这台电脑上的设置
+限制：
+
+- 只支持 HTTP(S) 代理端点。SOCKS-only、PAC、纯 TUN 模式不支持；纯 TUN 模式本来就不需要系统代理，可直接把 `autoEnable` 设为 `false`
+- 自动启动只负责**启动 exe** 和**等端口可连**，不会点击客户端界面里的“启动”，也不会修改客户端配置；客户端需在启动后自行运行核心并监听端口
+- 非回环地址（如 `192.168.1.2:7890`）不探测端口、不自动启动，只切换设置
+
+自动启动的查找顺序：
+
+1. `proxyAppPath` 指定的 exe（存在即用）
+2. 开始菜单（当前用户与公共）中名称匹配常见代理客户端的 `.lnk` 快捷方式（clash / mihomo / v2ray / sing-box / shadowsocks / verge / neko / karing / hiddify 等）
+3. 按 `appImage` 在常见安装目录兜底
+
+判断“是否已在运行”用 `appImage`；留空时取解析到的 exe 文件名。
 
 ## 安装
-
-### 从插件市场安装（推荐）
-
-打开 DSH 的 **设置 → 插件**，搜索 `Proxy Switch Auto`，点安装。
-
-### 从 GitHub 安装
 
 ```sh
 dsh plugin --profile web add github:sqmhnca/dsh-win-proxy-auto
 ```
 
-### 你的 profile 不叫 web
-
-把 `--profile web` 换成你自己的：
-
-```sh
-dsh plugin --profile <profile> add github:sqmhnca/dsh-win-proxy-auto
-```
-
-### 在桌面端安装
-
-DSH Desktop 的插件由应用自己安装：**设置 → 插件 → 安装**。
-桌面端的 profile 不能用命令管理，命令行会直接拒绝。
-
-装好以后重启一次 DSH（或者刷新页面），设置页才会出现。
+- 桌面端在 **设置 → 插件 → 添加** 中填入 `github:sqmhnca/dsh-win-proxy-auto`，或等待插件市场收录后直接搜索安装
+- 装完刷新页面或重启 DSH；设置页入口为 **设置 → 代理开关（自用）**
+- 本机未安装 git 时可用本地目录安装：把仓库 clone/下载到本地后，用 `dsh plugin add <本地目录>`
 
 ## 使用
 
-### 自动模式
-
-无需手动操作：联网工具执行前插件会自动打开代理，全部结束后自动关闭。
-代理地址、作用目标在 **设置 → 代理开关（自用）** 里配置。
-
-### `/proxy status`
-
-手动开关（`/proxy on`、`/proxy off`、对话里的「开代理/关代理」）已移除，只保留查看状态：
-
-```sh
-/proxy status   # 只看状态
-```
-
-### 设置页
-
-**设置 → 代理开关（自用）**：
-
-- 当前状态（系统代理、git、npm、pip、DSH 自身请求）和本地监听端口
-- 代理地址可以直接改，保存后重启也还在
-- 也可以只勾选其中几项，例如只让 git 走代理
+- 正常使用即可，自动化不需要额外操作
+- **设置 → 代理开关（自用）** 可查看系统代理、git、npm、pip、DSH 自身请求的当前状态与本地监听端口，修改代理地址与作用目标
+- `/proxy status`：不经过模型，查看状态；`/proxy on`、`/proxy off` 已移除
+- 模型工具 `proxy_switch` 仅保留 `action: status`
 
 ## 配置
 
-设置页里改的代理地址和「管哪几项」会存回插件配置，重启仍然生效。也可以直接改配置文件：
+在 profile 的 `cordis.patch.yml` 中覆盖 `dsh-win-proxy-auto` 行即可，例如：
 
 ```yaml
 - id: dsh-win-proxy-auto
@@ -103,108 +76,69 @@ DSH Desktop 的插件由应用自己安装：**设置 → 插件 → 安装**。
     targets: ["system", "git", "npm", "pip"]
 ```
 
-| 设置项 | 默认 | 说明 |
+| 键 | 默认 | 说明 |
 | --- | --- | --- |
-| 代理地址 | `127.0.0.1:7890` | 你的代理软件在本机监听的地址，Clash 这类软件默认就是 7890 |
-| 不走代理的名单 | 留空 | 留空表示不动你系统里已有的名单；填了才会覆盖 |
-| 管哪几项 | 全部 | 系统代理、git、npm、pip，可以只留其中几个 |
-| 检查哪些端口 | 常见端口 | 看状态时顺便看看这些端口有没有程序在监听 |
-| 自动模式 | 开 | 联网工具执行前自动开、结束后自动关 |
-| 用完自动关闭 | 开 | 关闭自动模式时无影响；关了就只开不关 |
-| 自动启动代理程序 | 开 | 端口没监听时启动 FlClash 并等端口就绪 |
-| 代理程序路径 `proxyAppPath` | 留空 | 客户端 exe 的完整路径；留空时从开始菜单里名字含 clash/flclash/mihomo 的快捷方式自动找 |
-| 进程名 `appImage` | `FlClash.exe` | 用 `tasklist` 判断客户端是否已在运行，以及兜底找程序用；换成其他客户端时改成它的 exe 文件名 |
-| DSH 自身请求也走代理 | 开 | 打开期间接管 DSH 自己的 Node fetch（web 搜索/抓取等） |
-
-## 它会改哪些设置
-
-| 位置 | 打开代理时 | 关掉代理时 |
-| --- | --- | --- |
-| Windows 系统代理 | 打开，并填上代理地址（就是你平时在系统设置里点的那个开关） | 只关掉开关，地址留着 |
-| git | 记下代理地址 | 删掉 |
-| npm | 在它自己的设置文件里记下代理地址 | 删掉 |
-| pip | 同上 | 删掉 |
-
-关掉系统代理后地址还留着，是 Windows 自己的做法，下次打开不用重填。
-git / npm / pip 没有这种开关，所以关掉时会把设置删掉，再打开时以插件里填的地址为准。
-
-## 支持的代理软件
-
-自动开关对**任何在本机提供 HTTP(S) 代理端口**的客户端都有效（Clash / Clash Verge / FlClash / v2rayN 的 HTTP 或混合端口 / sing-box 的 HTTP inbound / Shadowsocks 客户端自带的 HTTP 端口等）。把 `proxyServer` 配成那个端口（默认 `127.0.0.1:7890`）即可。
-
-- **只支持 HTTP(S) 代理端点**：Windows 系统代理写入的是 `host:port`（按 HTTP 代理解释），git / npm / pip 与 DSH 自身请求也按 HTTP 代理连接。**SOCKS-only 端口、PAC、仅 TUN 模式不支持**；纯 TUN 模式本身不需要系统代理，直接把 `autoEnable` 关掉或改成只记配置即可。
-- **自动启动默认只认 FlClash**：开始菜单里名字含 `flclash` / `clash` / `mihomo` 的快捷方式，或 `FlClash.exe`。其他客户端请配置 `proxyAppPath`（exe 路径）和 `appImage`（进程文件名，例如 `v2rayN.exe`、`Clash Verge.exe`）。
-- 自动启动只做两件事：**进程没在运行时启动 exe**、**轮询端口直到能连上**（默认最多 45 秒）。它**不会**替你点客户端界面里的“启动”、也不会改客户端的配置；所以客户端需要在启动后自动运行核心并监听端口（FlClash 里对应设置「自动运行」；本机已经手动把它设为 true）。如果端口一直起不来，插件会跳过这次开启并在宿主日志里警告，工具照常执行。
-- 非回环地址（例如 `192.168.1.2:7890`）不做端口探测、也不会自动启动客户端，只负责切换设置。
-- 「系统代理」目标只支持 Windows；git / npm / pip 的设置在其他系统也能改。
+| `proxyServer` | `127.0.0.1:7890` | 代理地址，`host:port`、完整 URL 或 WinINET 的 `http=…;https=…` 形式 |
+| `targets` | `system / git / npm / pip` | 自动开关作用于哪些目标 |
+| `bypass` | 留空 | 为空时不动已有的 `ProxyOverride`；填了才会覆盖（分号分隔） |
+| `probePorts` | 常见端口列表 | 状态页里检查哪些端口在监听 |
+| `autoEnable` | `true` | 自动模式总开关；设为 `false` 后只剩状态查询 |
+| `autoOff` | `true` | 结束后自动关闭；设为 `false` 则只开不关 |
+| `autoStart` | `true` | 端口未监听时自动启动代理软件 |
+| `proxyAppPath` | 留空 | 代理软件 exe 完整路径；留空时走开始菜单识别 |
+| `appImage` | 留空 | 进程名（如 `v2rayN.exe`）；留空时按 exe 文件名判断 |
+| `autoTools` | `web_search` / `web_fetch` / `auto_cite` / `sci_draw` | 命中这些工具名即视为联网 |
+| `autoPatterns` | `^search_` / `^get_semantic_` / `^get_pubmed_` / `^download_` / `^read_(by_doi\|…_paper)$` / `^mcp` | 工具名正则，可用字符串数组补充其他工具 |
+| `shellTools` | `pwsh / bash / powershell / cmd` | 需要检查命令文本的 shell 工具 |
+| `networkCommandPattern` | git / npm / pip / curl / ssh / docker 等命令的正则 | 决定 shell 命令是否算联网 |
+| `startTimeoutMs` | `45000` | 等代理端口就绪的最长时间（毫秒） |
+| `pollIntervalMs` | `400` | 端口轮询间隔（毫秒） |
+| `coverHost` | `true` | 打开期间同时接管 DSH 自身的 Node fetch（含 web 搜索/抓取与 MCP） |
+| `noProxy` | 本机 + 常用国内服务域名 | 接管 DSH 自身请求时的绕过列表 |
 
 ## 权限说明
 
-**不需要管理员权限、不会提权、不会弹 UAC。** 插件全部以运行 DSH 的当前 Windows 用户身份操作本地设置：
+**不需要管理员权限，不提权，不弹 UAC。** 插件以运行 DSH 的当前 Windows 用户身份操作本地设置：
 
 | 操作 | 位置 | 权限 |
 | --- | --- | --- |
-| 开关系统代理 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings` 的 `ProxyEnable` / `ProxyServer`（`ProxyOverride` 仅在配置了 `bypass` 时才改） | 当前用户 HKCU 写权限 |
-| 通知 WinINET 重载 | `wininet.dll` 的 `InternetSetOption`（经 PowerShell 调用） | 不需要管理员 |
-| npm 代理键 | `%USERPROFILE%\.npmrc`（或 `npm_config_userconfig` 指定的文件） | 该文件的写权限 |
-| pip 代理键 | `%APPDATA%\pip\pip.ini`（或 `PIP_CONFIG_FILE` 指定的文件） | 该文件的写权限 |
-| git 代理键 | `git config --global http.proxy / https.proxy`（即 `%USERPROFILE%\.gitconfig`） | 本机装了 git 才可用；没装时该项显示「不可用」并跳过 |
-| DSH 自身请求接管 | 进程内 undici dispatcher（通过 DSH 自带的 `@deepseek-ai/dsh-http-proxy`）；同时写进程环境变量 `http_proxy` / `https_proxy` / `no_proxy` | 进程内操作，不需系统权限；关闭时恢复原 dispatcher 与环境变量 |
-| 自动启动客户端 | 启动 `proxyAppPath` 或开始菜单快捷方式指向的 exe；`tasklist.exe` 判断进程；`powershell.exe` 解析 `.lnk` | 当前用户权限；PowerShell 仅对这条命令用 `-ExecutionPolicy Bypass`，不改系统策略 |
+| 开关系统代理 | `HKCU\Software\Microsoft\Windows\CurrentVersion\Internet Settings`（`ProxyEnable` / `ProxyServer`；`ProxyOverride` 仅在配置了 `bypass` 时改） | 当前用户 HKCU 写权限 |
+| 通知 WinINET | `wininet.dll` 的 `InternetSetOption`（经 PowerShell） | 无需管理员 |
+| npm 代理键 | `%USERPROFILE%\.npmrc` 或 `npm_config_userconfig` 指定文件 | 该文件写权限 |
+| pip 代理键 | `%APPDATA%\pip\pip.ini` 或 `PIP_CONFIG_FILE` 指定文件 | 该文件写权限 |
+| git 代理键 | `git config --global http.proxy / https.proxy`（`%USERPROFILE%\.gitconfig`） | 本机有 git 才可用，否则该项显示「不可用」并跳过 |
+| DSH 自身请求 | 进程内 undici dispatcher + 进程环境变量（`http_proxy` / `https_proxy` / `no_proxy`） | 进程内操作，无需系统权限；关闭时恢复原状 |
+| 自动启动 | 启动 exe；`tasklist.exe` 查进程；`powershell.exe` 解析 `.lnk` | 当前用户权限；PowerShell 仅该条命令带 `-ExecutionPolicy Bypass`，不改系统策略 |
 
-其他注意：
+其他：
 
-- **运行身份**：插件的调用跟随 DSH 进程所在的 Windows 用户。请用日常登录的账号运行 DSH；如果 DSH 由另一个管理员账号启动，改的是那个账号的 HKCU 与配置文件。
-- **客户端自身权限**：若客户端需要管理员（例如 TUN 模式驱动），需要单独以管理员启动它；插件不会替你提权。插件只启动 exe，不弹 UAC 自动化。
-- **组策略/系统策略**：如果机器的代理设置被组策略强制（`ProxySettingsPerUser=0` 或组策略锁定），HKCU 写入可能不生效或被系统覆盖；这不是插件能绕过的。
-- **不会结束进程**：自动关闭只恢复代理设置，不会关闭 FlClash 或其他客户端。
-- 插件本身不联网、不下载、不装依赖；只读写本机设置并启动你配置的本地程序。
+- **运行身份**：作用的是运行 DSH 的 Windows 用户的设置；用哪个账号启动 DSH，就改哪个账号的 HKCU 与用户级配置文件
+- **客户端权限**：代理软件自身需要管理员时（如 TUN 模式驱动），请单独以管理员启动它；插件不会代为提权
+- **组策略**：若代理被组策略锁定，HKCU 写入可能无效或被系统覆盖
+- **不联网**：插件不下载、不安装依赖，只读写本机设置并启动你配置的本地程序
 
-## 常见问题
+## 已知限制
 
-**开了代理，浏览器却完全打不开网页？**
-多半是代理软件没启动，或者端口填错了。打开「设置 → 代理开关（自用）」看一眼「本地监听端口」：那里是空的，就说明没有程序在监听你填的那个端口。
+- Windows 系统代理目标仅支持 Windows；git / npm / pip 的设置在其他系统也能改
+- 自动触发只认已知工具名与命令模式；其他自定义工具可通过 `autoTools` / `autoPatterns` 补充
+- 端口启动后若 45 秒内仍不可连，本次不会开启代理
+- 不改动客户端配置；若客户端启动后不会自动运行核心，需要你自己在客户端里设置开机自启核心/自动运行
 
-**安装完，设置里找不到「代理开关（自用）」？**
-这个插件的页面要等安装完成后才加载。重启一次 DSH，或者刷新一下页面，它就会出现在设置的左侧列表里。
-
-**会覆盖我自己加的「不走代理」名单吗？**
-不会。那一项默认留空，插件不碰你已有的名单。
-
-**关掉后，之前填的代理地址为什么还在？**
-这是 Windows 自己的做法：关代理只是把开关拨到关，地址留着，下次打开不用重填。
-
-**为什么 git / npm / pip 显示「不可用」？**
-说明这台电脑上没装对应的程序。其它装了程序的项目不受影响。
-
-**支持 Mac 和 Linux 吗？**
-「系统代理」这一项只支持 Windows；git / npm / pip 这几项在其它系统上也能用。
-
-## 开发
+## 文件结构
 
 ```
-lib/index.js        工具、命令、设置页后端
-lib/auto.js         自动模式（tools/pre-execute / tools/result 钩子）
-lib/app.js          代理客户端自动启动与端口等待
+lib/index.js        工具、/proxy 命令、设置页后端
+lib/auto.js         tools/pre-execute 与 tools/result 钩子
+lib/app.js          代理软件启动、端口等待
 lib/host-policy.js  DSH 自身请求的代理层
-lib/wininet.js      Windows 系统代理的读写
-lib/app-proxy.js    git / npm / pip
-lib/netprobe.js     本机端口检查
-client.js           设置页（纯浏览器代码，不用构建）
+lib/wininet.js      Windows 系统代理读写
+lib/app-proxy.js    npm / pip / git 代理配置
+lib/netprobe.js     本地端口探测
+lib/config.js       配置解析
+client.js           设置页（浏览器端）
+cordis.patch.yml    bundle 入口
 ```
 
-设置页通过插件自带的几个本机接口与它通信，写操作只接受本页面发来的请求。
+## 许可与致谢
 
-## 卸载
-
-```sh
-dsh plugin --profile web remove dsh-win-proxy-auto
-```
-
-桌面端：**设置 → 插件 → 卸载**。
-
-## 许可
-
-[MIT](LICENSE)
-
-本插件基于 [Mowendao/dsh-win-proxy](https://github.com/Mowendao/dsh-win-proxy)（MIT）修改，新增自动代理模式、FlClash 自动启动与 DSH 自身请求代理接管。
+[MIT](LICENSE)。原始实现来自 [Mowendao/dsh-win-proxy](https://github.com/Mowendao/dsh-win-proxy)，本仓库在其基础上增加了自动代理模式、代理软件自动启动、DSH 自身请求接管，并移除了手动开关。

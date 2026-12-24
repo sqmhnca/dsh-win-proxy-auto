@@ -1,7 +1,7 @@
 {
   "name": "dsh-win-proxy-auto",
-  "version": "0.3.1",
-  "description": "Personal-use fork of Proxy Switch: automatically opens the Windows system proxy, git / npm / pip proxy settings and DSH's own outbound HTTP proxy before network tools, starts FlClash when its port is down, and closes them afterwards",
+  "version": "0.3.2",
+  "description": "Personal-use fork of Proxy Switch: automatically opens the Windows system proxy, git / npm / pip proxy settings and DSH's own outbound HTTP proxy before network tools, starts the proxy client when its port is down, and closes them afterwards",
   "type": "module",
   "license": "MIT",
   "repository": {
@@ -56,7 +56,7 @@
     "self-use",
     "proxy",
     "auto-proxy",
-    "flclash",
+    "proxy-client",
     "system-proxy",
     "wininet",
     "windows"

@@ -12,8 +12,8 @@
 #   probePorts:  [7890, 7897, 10808, 10809, 1080, 8080, 8888, 33210]
 #   autoEnable:  true                # switch on before network tools, off after
 #   autoOff:     true                # switch back off when the network tool finishes
-#   autoStart:   true                # launch FlClash when the proxy port is down
-#   proxyAppPath: ""                 # empty = find the FlClash shortcut in Start Menu
+#   autoStart:   true                # launch the proxy client when the port is down
+#   proxyAppPath: ""                 # empty = find a common proxy client shortcut in Start Menu
 #   coverHost:   true                # also route DSH's own Node fetch while on
 - insert:
     - id: dsh-win-proxy-auto
