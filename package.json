@@ -1,0 +1,64 @@
+{
+  "name": "dsh-win-proxy-auto",
+  "version": "0.2.0",
+  "description": "Proxy Switch — toggle the Windows system proxy, git / npm / pip proxy settings and DSH's own outbound HTTP proxy from chat, the /proxy command, or a Settings page; auto mode switches it on before network tools and off afterwards",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/sqmhnca/dsh-win-proxy-auto.git"
+  },
+  "homepage": "https://github.com/sqmhnca/dsh-win-proxy-auto#readme",
+  "bugs": {
+    "url": "https://github.com/sqmhnca/dsh-win-proxy-auto/issues"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org/",
+    "access": "public"
+  },
+  "exports": {
+    ".": "./lib/index.js",
+    "./client": "./client.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "lib",
+    "client.js",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "README.md",
+    "LICENSE"
+  ],
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots",
+        "@deepseek-ai/dsh-client-locale"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "dsh": ">=0.2.0 <0.3.0"
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "dsh-plugin",
+    "proxy",
+    "auto-proxy",
+    "flclash",
+    "system-proxy",
+    "wininet",
+    "windows"
+  ],
+  "icon": "icon.svg"
+}

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "代理开关（自动）",
+    "description": "联网工具执行前自动打开 Windows 系统代理、git / npm / pip 代理和 DSH 自身请求代理，端口未监听时自动启动 FlClash，结束后自动关闭。"
+  }
+}
